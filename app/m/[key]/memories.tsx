@@ -8,15 +8,15 @@ import {
 } from "@/lib/memories";
 
 const W = 1080, H = 1350; // 4:5, the portrait size LinkedIn and Instagram show uncropped
-const C = { paper: "#fff8ea", panel: "#ffffff", well: "#f3eefc", line: "#6a5fa8", grape: "#5b3fb0", ink: "#2a2547", muted: "#5a5478", leaf: "#1b7a43", gold: "#ffdf85", mint: "#9be8b4", shadow: "#d5cbee" };
-const CAT: Record<string, string> = { Crypto: "#8a5600", Forensics: "#1b7a43", OSINT: "#b3243f", "Social Engineering": "#7434b0", Misc: "#9c4500" };
+const C = { paper: "#04090d", panel: "#08141a", well: "#0b1d24", line: "#1a6b53", grape: "#00ff9c", ink: "#dcfdec", muted: "#8db3a3", leaf: "#4ade80", gold: "#fbbf24", mint: "#0d3b2a", sky: "#38d9f5" };
+const CAT: Record<string, string> = { Crypto: "#fbbf24", Forensics: "#4ade80", OSINT: "#ff5c7a", "Social Engineering": "#c084fc", Misc: "#fb923c" };
 
 const slug = (s: string) => s.normalize("NFKD").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "player";
 
 function fonts() {
   const css = getComputedStyle(document.documentElement);
   const pick = (v: string, fb: string) => `${css.getPropertyValue(v).trim() || fb}, ${fb}`;
-  return { title: pick("--font-press-start", "monospace"), sans: pick("--font-geist-sans", "sans-serif") };
+  return { mono: pick("--font-geist-mono", "monospace"), title: pick("--font-display", "monospace"), sans: pick("--font-geist-sans", "sans-serif") };
 }
 
 function canvas() {
@@ -25,10 +25,30 @@ function canvas() {
   return [c, c.getContext("2d")!] as const;
 }
 
-function panel(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, fill = C.panel) {
-  g.fillStyle = C.shadow; g.fillRect(x + 10, y + 10, w, h);
-  g.fillStyle = fill; g.fillRect(x, y, w, h);
-  g.strokeStyle = C.line; g.lineWidth = 8; g.strokeRect(x + 4, y + 4, w - 8, h - 8);
+/** Dark panel, hairline border, neon corner brackets (like the site). */
+function panel(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, accent = C.grape) {
+  g.save();
+  g.shadowColor = accent === C.grape ? "rgba(0,255,156,0.18)" : "rgba(251,191,36,0.35)"; g.shadowBlur = 40;
+  g.fillStyle = C.panel; g.fillRect(x, y, w, h);
+  g.restore();
+  g.strokeStyle = accent === C.grape ? C.line : accent; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, w - 2, h - 2);
+  g.fillStyle = accent;
+  const L = 34, T = 5;
+  g.fillRect(x, y, L, T); g.fillRect(x, y, T, L);
+  g.fillRect(x + w - L, y + h - T, L, T); g.fillRect(x + w - T, y + h - L, T, L);
+}
+
+/** Background: near-black, neon grid, top glow, scanlines. */
+function backdrop(g: CanvasRenderingContext2D) {
+  g.fillStyle = C.paper; g.fillRect(0, 0, W, H);
+  const glow = g.createRadialGradient(W / 2, -100, 50, W / 2, -100, 900);
+  glow.addColorStop(0, "rgba(0,255,156,0.22)"); glow.addColorStop(1, "rgba(0,255,156,0)");
+  g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  g.fillStyle = "rgba(0,255,156,0.06)";
+  for (let i = 0; i < W; i += 54) g.fillRect(i, 0, 1, H);
+  for (let i = 0; i < H; i += 54) g.fillRect(0, i, W, 1);
+  g.fillStyle = "rgba(255,255,255,0.025)";
+  for (let i = 0; i < H; i += 4) g.fillRect(0, i, W, 1);
 }
 
 function mascot(g: CanvasRenderingContext2D, x: number, y: number, px: number) {
@@ -66,16 +86,18 @@ function text(g: CanvasRenderingContext2D, s: string, x: number, y: number, o: {
 function drawCertificate(m: Memories) {
   const [c, g] = canvas();
   const f = fonts();
-  g.fillStyle = C.paper; g.fillRect(0, 0, W, H);
-  // pixel border
-  for (let i = 0; i < W; i += 40) { g.fillStyle = (i / 40) % 2 ? C.grape : C.mint; g.fillRect(i, 0, 40, 16); g.fillRect(W - i - 40, H - 16, 40, 16); }
-  mascot(g, 70, 70, 10);
-  text(g, EVENT_NAME.toUpperCase(), 280, 92, { font: f.title, size: 52, color: C.grape, maxW: 730 });
-  text(g, EVENT_TAGLINE, 282, 172, { font: f.sans, size: 30, color: C.muted, maxW: 730 });
+  backdrop(g);
+  for (let i = 0; i < W; i += 40) { g.fillStyle = (i / 40) % 2 ? C.grape : C.mint; g.fillRect(i, 0, 40, 10); g.fillRect(W - i - 40, H - 10, 40, 10); }
+  mascot(g, 80, 62, 10);
+  text(g, "> ACCESS GRANTED", 282, 70, { font: f.mono, size: 24, color: C.sky, maxW: 730 });
+  g.save(); g.shadowColor = "rgba(0,255,156,0.7)"; g.shadowBlur = 24;
+  text(g, EVENT_NAME.toUpperCase(), 280, 104, { font: f.title, bold: true, size: 64, color: C.grape, maxW: 730 });
+  g.restore();
+  text(g, EVENT_TAGLINE, 282, 186, { font: f.sans, size: 30, color: C.muted, maxW: 730 });
 
   panel(g, 60, 260, W - 120, 470);
   text(g, "CERTIFICATE OF PARTICIPATION", W / 2, 312, { font: f.title, size: 26, color: C.leaf, maxW: W - 200, align: "center" });
-  text(g, "This is to celebrate", W / 2, 400, { font: f.sans, size: 30, color: C.muted, maxW: W - 200, align: "center" });
+  text(g, "// this is to celebrate", W / 2, 400, { font: f.mono, size: 30, color: C.muted, maxW: W - 200, align: "center" });
   text(g, m.player.name, W / 2, 452, { font: f.sans, bold: true, size: 76, color: C.ink, maxW: W - 200, align: "center" });
   const mates = teammates(m);
   const y = text(g, `who played ${m.player.captain ? "as captain of" : "in"} team “${m.team.name}”`, W / 2, 572, { font: f.sans, size: 34, color: C.ink, maxW: W - 200, align: "center" });
@@ -90,9 +112,9 @@ function drawCertificate(m: Memories) {
   const bw = (W - 120 - 2 * 30) / 3;
   stats.forEach(([k, v], i) => {
     const x = 60 + i * (bw + 30);
-    panel(g, x, 780, bw, 190, i === 0 && m.rank === 1 ? C.gold : C.panel);
-    text(g, k, x + bw / 2, 812, { font: f.title, size: 22, color: C.muted, maxW: bw - 40, align: "center" });
-    text(g, v, x + bw / 2, 862, { font: f.title, size: 46, color: C.grape, maxW: bw - 40, align: "center" });
+    panel(g, x, 780, bw, 190, i === 0 && m.rank === 1 ? C.gold : C.grape);
+    text(g, k, x + bw / 2, 812, { font: f.mono, size: 24, color: C.muted, maxW: bw - 40, align: "center" });
+    text(g, v, x + bw / 2, 862, { font: f.title, bold: true, size: 50, color: i === 0 && m.rank === 1 ? C.gold : C.grape, maxW: bw - 40, align: "center" });
   });
 
   // one square per level, green when cleared
@@ -101,13 +123,13 @@ function drawCertificate(m: Memories) {
   m.levels.forEach((l, i) => {
     const x = x0 + i * (sq + gap);
     g.fillStyle = l.solved ? C.mint : C.well; g.fillRect(x, 1020, sq, sq);
-    g.strokeStyle = l.solved ? C.leaf : C.line; g.lineWidth = 6; g.strokeRect(x + 3, 1023, sq - 6, sq - 6);
+    g.strokeStyle = l.solved ? C.grape : C.line; g.lineWidth = 3; g.strokeRect(x + 1.5, 1021.5, sq - 3, sq - 3);
     g.fillStyle = CAT[l.category] ?? C.ink; g.fillRect(x + 12, 1020 + sq - 22, sq - 24, 8);
-    text(g, l.solved ? "✓" : "·", x + sq / 2, 1040, { font: f.sans, size: 40, color: l.solved ? C.leaf : C.muted, maxW: sq, align: "center" });
+    text(g, l.solved ? "✓" : "·", x + sq / 2, 1040, { font: f.sans, size: 40, color: l.solved ? C.grape : C.muted, maxW: sq, align: "center" });
   });
   text(g, "Crypto · Forensics · OSINT · Social Engineering · Misc", W / 2, 1140, { font: f.sans, size: 26, color: C.muted, maxW: W - 160, align: "center" });
 
-  text(g, `${PROGRAMME} · ${ORGANISER}`, W / 2, 1220, { font: f.title, size: 24, color: C.ink, maxW: W - 160, align: "center" });
+  text(g, `${PROGRAMME} · ${ORGANISER}`, W / 2, 1220, { font: f.title, bold: true, size: 26, color: C.ink, maxW: W - 160, align: "center" });
   text(g, m.date, W / 2, 1268, { font: f.sans, size: 28, color: C.muted, maxW: W - 160, align: "center" });
   return c;
 }
@@ -116,13 +138,13 @@ function drawCertificate(m: Memories) {
 function drawScorecard(m: Memories) {
   const [c, g] = canvas();
   const f = fonts();
-  g.fillStyle = C.paper; g.fillRect(0, 0, W, H);
-  mascot(g, 60, 56, 7);
-  text(g, "TEAM SCORECARD", 220, 70, { font: f.title, size: 38, color: C.grape, maxW: 800 });
+  backdrop(g);
+  mascot(g, 64, 48, 7);
+  text(g, "TEAM SCORECARD", 220, 66, { font: f.title, bold: true, size: 46, color: C.grape, maxW: 800 });
   text(g, `${EVENT_NAME} · ${m.date}`, 222, 130, { font: f.sans, size: 28, color: C.muted, maxW: 800 });
 
   panel(g, 60, 210, W - 120, 200);
-  text(g, m.team.name, 100, 240, { font: f.title, size: 36, color: C.ink, maxW: W - 200 });
+  text(g, m.team.name, 100, 240, { font: f.title, bold: true, size: 40, color: C.ink, maxW: W - 200 });
   text(g, m.team.members.join(" · "), 100, 300, { font: f.sans, size: 28, color: C.muted, maxW: W - 200, lines: 2 });
 
   const rows = m.levels;
@@ -130,17 +152,17 @@ function drawScorecard(m: Memories) {
   panel(g, 60, top - 20, W - 120, rh * rows.length + 40);
   rows.forEach((l, i) => {
     const y = top + i * rh;
-    if (i % 2) { g.fillStyle = C.well; g.fillRect(72, y, W - 144, rh); }
+    if (i % 2) { g.fillStyle = C.well; g.fillRect(64, y, W - 128, rh); }
     g.fillStyle = CAT[l.category] ?? C.ink; g.fillRect(90, y + rh / 2 - 9, 18, 18);
     text(g, l.title, 130, y + rh / 2 - 17, { font: f.sans, size: 32, color: C.ink, maxW: 360 });
     text(g, l.category, 500, y + rh / 2 - 14, { font: f.sans, size: 26, color: C.muted, maxW: 230 });
     text(g, `${l.points}`, 790, y + rh / 2 - 14, { font: f.sans, size: 26, color: C.muted, maxW: 80, align: "right" });
-    text(g, l.solved ? `✓ ${l.time}` : "—", W - 100, y + rh / 2 - 14, { font: f.sans, size: 26, color: l.solved ? C.leaf : C.muted, maxW: 180, align: "right" });
+    text(g, l.solved ? `✓ ${l.time}` : "—", W - 100, y + rh / 2 - 14, { font: f.sans, size: 26, color: l.solved ? C.grape : C.muted, maxW: 180, align: "right" });
   });
 
   const by = 1180;
-  panel(g, 60, by, W - 120, 120, m.rank === 1 ? C.gold : C.panel);
-  text(g, `${m.rank ? `${ordinal(m.rank)} of ${m.teamCount} teams` : "–"}   ·   ${m.score} / ${m.total} points   ·   ${cleared(m).length}/${m.levels.length} levels`, W / 2, by + 26, { font: f.title, size: 24, color: C.ink, maxW: W - 200, align: "center" });
+  panel(g, 60, by, W - 120, 120, m.rank === 1 ? C.gold : C.grape);
+  text(g, `${m.rank ? `${ordinal(m.rank)} of ${m.teamCount} teams` : "–"}   ·   ${m.score} / ${m.total} points   ·   ${cleared(m).length}/${m.levels.length} levels`, W / 2, by + 26, { font: f.title, bold: true, size: 26, color: m.rank === 1 ? C.gold : C.grape, maxW: W - 200, align: "center" });
   text(g, `Solve times from the contest start${m.duration ? ` · contest length ${m.duration}` : ""} · hints opened: ${m.hints}`, W / 2, by + 72, { font: f.sans, size: 24, color: C.muted, maxW: W - 200, align: "center" });
   return c;
 }
@@ -251,7 +273,7 @@ export function MemoriesPanel({ m }: { m: Memories }) {
       </div>
       {cards ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={cards.cert} alt={`Certificate card for ${m.player.name}, team ${m.team.name}`} className="w-full border-4 border-line" />
+        <img src={cards.cert} alt={`Certificate card for ${m.player.name}, team ${m.team.name}`} className="px-glow w-full border" />
       ) : (
         <div className="grid aspect-[4/5] w-full place-items-center border-4 border-line bg-well text-muted">Drawing your card…</div>
       )}
@@ -285,7 +307,7 @@ export function MemoriesPanel({ m }: { m: Memories }) {
         )}
       </details>
       <p className="text-base text-muted">
-        Teammates each have their own page (from their own QR scan), so everyone gets a certificate and a post with their own name.
+        Every teammate scans the same team QR and taps their own name, so everyone gets a certificate and a post with their own name.
       </p>
     </section>
   );

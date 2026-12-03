@@ -100,7 +100,7 @@ export default async function Admin() {
           </thead>
           <tbody>
             {rows.map((r, i) => (
-              <tr key={r.id} className={`border-b border-well ${r.blocked ? "bg-[#ffe3e7]" : ""}`}>
+              <tr key={r.id} className={`border-b border-well ${r.blocked ? "bg-rose/15" : ""}`}>
                 <td className="py-2 pr-3 text-muted">{i + 1}</td>
                 <td className="py-2 pr-3 font-medium">
                   {r.name}

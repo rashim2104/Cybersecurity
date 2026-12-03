@@ -15,7 +15,7 @@ export async function GET(req: Request) {
     from players p join teams t on t.id = p.team_id order by t.created_at, p.captain desc, p.created_at`;
   const csv = [
     "team,name,email,role,registered_at",
-    ...rows.map((r) => [r.team, r.name, r.email, r.captain ? "captain" : "player", r.at.toISOString()].map(cell).join(",")),
+    ...rows.map((r) => [r.team, r.name, r.email, r.captain ? "registered the team" : "teammate", r.at.toISOString()].map(cell).join(",")),
   ].join("\n");
   return new Response(csv + "\n", {
     headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="participants.csv"' },

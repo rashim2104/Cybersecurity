@@ -1,6 +1,6 @@
 # Hexa Quest: phone edition
 
-A small CTF (capture the flag) contest site. Every participant scans a QR code and registers with name and email, teams solve 9 levels, and type flags like `hexa{letters}`.
+A small CTF (capture the flag) contest site. One person per team scans a QR code and registers the team, teams solve 9 levels, and type flags like `hexa{letters}`.
 This copy is the **phone edition**: every level can be solved on a phone, because the students playing it have no laptop.
 
 Built with Next.js 16 (App Router), React 19, Tailwind 4 and Postgres. Use `bun`, not npm.
@@ -62,23 +62,24 @@ Titles, points, descriptions and hints live in `lib/challenges.ts`. Each level's
 
 ## Registration, QR codes and memories
 
-Every participant registers with their **name and email** by scanning a QR code. Nothing about the levels changed.
+Nothing about the levels changed.
 
-1. **Projector:** open `/bubblebee/screen` and put it on the big screen. It shows one QR code to `/register`, and the teams and player counts as they arrive (refreshes every 10 s).
-2. **Captain** (one per team) scans it → **Create team**: their name, email, team name, team password. Their phone becomes the team's playing device (the one-device-per-team rule is unchanged).
-3. The captain's board (`/challenges`) shows a **team QR code and 6-letter team code**. Each **teammate** scans it on their own phone (or scans the projector QR and types the code) → name + email → **Join team**. Joining does not log the captain out. Each person lands on their own page `/m/<key>` with the team's live score. Max `MAX_TEAM` = 6 players per team (`lib/players.ts`). One email = one person; re-joining with the same email returns the same page.
-4. When the organizer presses **Stop contest**, every personal page unlocks **memories**:
-   - **Download memories (ZIP):** personal certificate card (1080×1350, sized for LinkedIn), team scorecard (every level with solve time), `linkedin-post.txt`, `README.txt`. Built in the browser (`app/m/[key]/memories.tsx`, `fflate`).
-   - **Copy LinkedIn post:** the standard NEXUS 2026 post, written in the first person with the player's team, teammates, place, points and favourite level (`lib/memories.ts` → `linkedInPost`). **Open LinkedIn** opens a new post with the text filled in; **Share my card** uses the phone's share sheet; **Save card image** downloads the PNG.
-   - The captain's board also lists every player with a link to their memories.
-5. **Participants CSV:** `/bubblebee/participants.csv` (team, name, email, role, time). The leaderboard shows each team's players.
+1. **Projector:** open `/bubblebee/screen` on the big screen. It shows one QR code to `/register`, plus the teams as they arrive (refreshes every 10 s).
+2. **ONE person per team** scans it and registers: their name and email, the team name and password, and **their teammates' names only**. Teammates don't register. That phone is the team's playing device. The one-device-per-team rule is unchanged. Up to 6 people per team (`MAX_TEAM` in `lib/players.ts`).
+3. The board (`/challenges`) has a **Your team** list. Until the contest is stopped, the team can add a forgotten name or remove a typo.
+4. When the organizer presses **Stop contest**, the team's board shows a **memories QR code**. Every teammate scans it with their own phone (no login), **taps their name** and gets their own:
+   - **Download memories (ZIP):** personal certificate card (1080×1350, sized for LinkedIn), team scorecard (every level with solve time), `linkedin-post.txt` and `README.txt`. The ZIP is built in the browser (`app/m/[key]/memories.tsx`, `fflate`).
+   - **Copy LinkedIn post:** the standard NEXUS 2026 post, written in the first person with that person's team, teammates, place, points and favourite level (`lib/memories.ts` → `linkedInPost`). **Open LinkedIn** opens a new post with the text filled in. **Share my card** opens the phone's share sheet. **Save card image** downloads the PNG.
+5. **Participants CSV:** `/bubblebee/participants.csv` lists team, name, email (the registrant's only) and role. The leaderboard also shows each team's players.
 
-Event name, programme and organiser text for the cards and the post are constants at the top of `lib/memories.ts`. Data: table `players` in `db/schema.sql` (re-run `bun run db:migrate`).
+The event name, programme and organiser text for the cards and the post are constants at the top of `lib/memories.ts`. The data lives in table `players` and column `teams.memory_key` in `db/schema.sql`. Re-run `bun run db:migrate` to add them.
+
+**Theme:** cyber/terminal look. The colours are the tokens at the top of `app/globals.css`, so every page follows them. The Chirpy pages keep their own look on purpose, because they imitate a separate social app inside level 4.
 
 ## Organizer pages
 
 Everything is under `/bubblebee`, protected by basic auth in `proxy.ts`:
-- `/bubblebee/screen` is the projector page with the registration QR code. `/bubblebee/participants.csv` downloads everyone's name and email.
+- `/bubblebee/screen` is the projector page with the registration QR code. `/bubblebee/participants.csv` downloads the team lists and registrant emails.
 - `/bubblebee` has Start, Stop and Reset for the contest, the scoreboard, unblocking teams and resetting passwords.
 - `/bubblebee/demo` is a practice level to show students how flags and hints work before the start.
 
@@ -86,7 +87,7 @@ Everything is under `/bubblebee`, protected by basic auth in `proxy.ts`:
 
 - One device per team. Logging in elsewhere signs out the other device (`lib/session.ts`).
 - The Helpdesk bot allows 60 messages per team.
-- Team data lives in `teams`, `players` (name, email, memories key) and `events` (solve, wrong, hint, chat, exit). See `db/schema.sql`. To add a column, append to that file. It is written to be re-run.
+- Team data lives in `teams`, `players` (names; email for the registrant) and `events` (solve, wrong, hint, chat, exit). See `db/schema.sql`. To add a column, append to that file. It is written to be re-run.
 
 ## Deploying
 

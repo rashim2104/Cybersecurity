@@ -2,25 +2,27 @@ import { CHALLENGES } from "./challenges";
 import { contest } from "./contest";
 import { sql } from "./db";
 import type { Memories } from "./memories";
-import { roster, type Player } from "./players";
+import { roster } from "./players";
 import { standings } from "./standings";
 
 const hms = (s: number) =>
   `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 /** Everything one person's memories show. Built from the same solve events as the organizer leaderboard. */
-export async function memoriesFor(player: Player): Promise<Memories & { ended: boolean; started: boolean }> {
+export async function memoriesFor(teamId: string, playerId: string | null): Promise<(Memories & { ended: boolean; started: boolean }) | null> {
   const [{ start, end }, table, people, [team], events] = await Promise.all([
     contest(),
     standings(),
-    roster(player.team_id),
-    sql<{ name: string; created_at: Date }[]>`select name, created_at from teams where id = ${player.team_id}`,
+    roster(teamId),
+    sql<{ name: string; created_at: Date }[]>`select name, created_at from teams where id = ${teamId}`,
     sql<{ level: number; kind: string; at: Date }[]>`
-      select level, kind, at from events where team_id = ${player.team_id} and kind in ('solve', 'hint')`,
+      select level, kind, at from events where team_id = ${teamId} and kind in ('solve', 'hint')`,
   ]);
+  const player = people.find((p) => p.id === playerId) ?? people[0];
+  if (!player) return null;
   const solves = new Map(events.filter((e) => e.kind === "solve").map((e) => [e.level, e.at]));
   const from = start ?? team?.created_at ?? new Date();
-  const idx = table.findIndex((t) => t.id === player.team_id);
+  const idx = table.findIndex((t) => t.id === teamId);
   return {
     started: !!start,
     ended: !!(start && end),

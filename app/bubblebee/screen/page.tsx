@@ -22,13 +22,13 @@ export default async function Screen() {
       <AutoRefresh seconds={10} />
       <div className="flex items-center gap-6">
         <Mascot size={96} className="px-bob" />
-        <h1 className="px-logo text-3xl text-grape sm:text-5xl">{EVENT_NAME}</h1>
+        <h1 className="px-logo px-glitch text-3xl text-grape sm:text-6xl">{EVENT_NAME}</h1>
       </div>
       <p className="px-title text-center text-2xl">
-        {end && start ? "Contest over! Open your page to download your memories." : "Scan to register: your name, your email, then create or join your team"}
+        {end && start ? "Contest over! On your team\u2019s phone, show the memories QR to your teammates." : "ONE person per team scans to register: your name, email and your teammates\u2019 names"}
       </p>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={qr} alt={`QR code to register: ${url}`} className="w-[min(70vw,460px)] border-8 border-line bg-white" />
+      <img src={qr} alt={`QR code to register: ${url}`} className="px-glow w-[min(70vw,460px)] border-2 bg-white p-3" />
       <p className="font-mono text-xl">{url}</p>
       <p className="text-xl text-muted">
         {teams.length} teams · {people} players{start && !end ? " · contest is live" : ""}

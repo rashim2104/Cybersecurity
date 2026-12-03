@@ -1,51 +1,54 @@
 import QRCode from "qrcode";
-import Link from "next/link";
-import { CopyButton } from "@/app/copy-button";
-import { baseUrl, joinCode, MAX_TEAM, roster } from "@/lib/players";
+import { removeMember } from "@/app/actions";
+import { AddMember } from "@/app/team-form";
+import { baseUrl, MAX_TEAM, memoryKey, roster } from "@/lib/players";
 
 export async function qrSvg(url: string) {
-  return `data:image/svg+xml;utf8,${encodeURIComponent(await QRCode.toString(url, { type: "svg", margin: 1, color: { dark: "#2a2547", light: "#ffffff" } }))}`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(await QRCode.toString(url, { type: "svg", margin: 2, color: { dark: "#03140c", light: "#ffffff" } }))}`;
 }
 
-/** Team roster + the QR code teammates scan to add their name and email. Collapsed once the contest is running. */
+/** During the contest: the team list (editable). After it: the memories QR every teammate scans. */
 export async function TeamCard({ teamId, open, ended }: { teamId: string; open: boolean; ended: boolean }) {
-  const [code, people, base] = await Promise.all([joinCode(teamId), roster(teamId), baseUrl()]);
-  const link = `${base}/join/${code}`;
-  const qr = ended ? null : await qrSvg(link);
+  const people = await roster(teamId);
+  if (ended) {
+    const link = `${await baseUrl()}/m/${await memoryKey(teamId)}`;
+    const qr = await qrSvg(link);
+    return (
+      <section className="px-panel px-glow flex flex-col items-center gap-4 p-5 text-center">
+        <p className="px-kicker">&gt; memories.unlock()</p>
+        <h2 className="px-logo text-xl text-grape">Scan for your memories</h2>
+        <p className="text-muted">
+          Show this screen to your team. Everyone scans it with their own phone, taps their name and downloads their certificate
+          and LinkedIn post.
+        </p>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={qr} alt={`QR code for your team's memories: ${link}`} className="w-full max-w-72 bg-white p-2" />
+        <a href={link} className="px-btn">Open memories on this phone</a>
+        <p className="text-sm text-muted">{people.map((p) => p.name).join(" · ")}</p>
+      </section>
+    );
+  }
   return (
     <details open={open} className="px-panel p-4">
-      <summary className="px-title cursor-pointer text-lg">
-        {ended ? "Memories for every player" : `Your team · ${people.length}/${MAX_TEAM} players`}
-      </summary>
-      <div className="mt-4 flex flex-col gap-4">
-        {ended ? (
-          <p>The contest is over. Each player opens their own page to download memories and copy their LinkedIn post:</p>
-        ) : (
-          <p className="text-muted">
-            Every teammate scans this QR code with their own phone and types their name and email. Their phone does not log
-            this one out: your team keeps playing here.
-          </p>
-        )}
-        {qr && (
-          <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={qr} alt={`QR code to join your team: ${link}`} className="size-56 border-4 border-line bg-white" />
-            <div className="flex flex-col items-center gap-3 sm:items-start">
-              <p className="text-muted">Team code</p>
-              <p className="font-mono text-4xl font-bold tracking-[0.3em] text-grape">{code}</p>
-              <CopyButton text={link} label="Copy join link" />
-            </div>
-          </div>
-        )}
+      <summary className="px-title cursor-pointer text-lg">Your team · {people.length}/{MAX_TEAM}</summary>
+      <div className="mt-4 flex flex-col gap-3">
         <ul className="flex flex-col gap-2">
           {people.map((p) => (
-            <li key={p.memory_key} className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-well pb-2">
-              <span>{p.name}{p.captain ? <span className="text-muted"> · captain</span> : null}</span>
-              {ended && <Link href={`/m/${p.memory_key}`} className="px-link">Memories →</Link>}
+            <li key={p.id} className="flex items-center justify-between gap-2 border-b border-line/60 pb-2">
+              <span>
+                {p.name}
+                {p.captain && <span className="text-muted"> · registered the team</span>}
+              </span>
+              {!p.captain && (
+                <form action={removeMember.bind(null, p.id)}>
+                  <button className="text-sm text-rose underline underline-offset-4" aria-label={`Remove ${p.name}`}>Remove</button>
+                </form>
+              )}
             </li>
           ))}
-          {!people.length && <li className="text-muted">Nobody yet. Scan the code to add yourselves.</li>}
         </ul>
+        {people.length < MAX_TEAM && <AddMember />}
+        <p className="text-sm text-muted">These names go on each person&apos;s certificate. Fix typos before the contest ends.</p>
       </div>
     </details>
   );

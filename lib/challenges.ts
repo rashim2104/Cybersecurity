@@ -17,8 +17,8 @@ export const CATEGORY_COLOR: Record<Category, string> = {
   Crypto: "text-gold",
   Forensics: "text-leaf",
   OSINT: "text-rose",
-  "Social Engineering": "text-[#7434b0]",
-  Misc: "text-[#9c4500]",
+  "Social Engineering": "text-[#c084fc]",
+  Misc: "text-[#fb923c]",
 };
 
 export const CHALLENGES: Challenge[] = [

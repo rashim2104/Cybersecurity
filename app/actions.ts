@@ -1,13 +1,14 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { challenge, MAX_EXITS } from "@/lib/challenges";
-import { closedReason } from "@/lib/contest";
+import { closedReason, contest } from "@/lib/contest";
 import { sql } from "@/lib/db";
 import { checkFlag } from "@/lib/flags";
 import { ask, clean, MAX_MESSAGES } from "@/lib/level5";
 import { hashPassword, verifyPassword } from "@/lib/password";
-import { cleanEmail, cleanName, MAX_TEAM, newJoinCode, newMemoryKey, setPlayerCookie, teamByCode } from "@/lib/players";
+import { cleanEmail, cleanMembers, cleanName, MAX_TEAM, newMemoryKey } from "@/lib/players";
 import { endSession, getTeam, requireTeam, startSession } from "@/lib/session";
 
 export type FormState = { error?: string; values?: Record<string, string> };
@@ -15,73 +16,73 @@ export type FormState = { error?: string; values?: Record<string, string> };
 const teamName = (form: FormData) => String(form.get("name") ?? "").trim().replace(/\s+/g, " ");
 const pgCode = (e: unknown) => (e as { code?: string; constraint_name?: string }) ?? {};
 
-/** The captain: their name + email, the team name and the team password. Plays on this phone. */
+/** ONE person registers the whole team: their name + email, the team name + password, and their teammates' names. */
 export async function registerTeam(_prev: FormState, form: FormData): Promise<FormState> {
   if (await getTeam()) redirect("/challenges");
   const name = teamName(form);
   const password = String(form.get("password") ?? "");
   const person = cleanName(form.get("person"));
   const email = cleanEmail(form.get("email"));
-  const values = { name, person: String(form.get("person") ?? ""), email: String(form.get("email") ?? "") };
+  const rawMembers = form.getAll("member");
+  const values = {
+    name, person: String(form.get("person") ?? ""), email: String(form.get("email") ?? ""),
+    members: rawMembers.map(String).join("\n"),
+  };
   if (!person) return { error: "Type your name (2–60 characters).", values };
   if (!email) return { error: "Type a valid email address.", values };
   if (name.length < 2 || name.length > 32) return { error: "Team name must be 2–32 characters.", values };
   if (password.length < 6 || password.length > 72) return { error: "Password must be 6–72 characters.", values };
+  const members = cleanMembers(rawMembers, person);
+  if (!members) return { error: "Each teammate's name must be 2–60 characters.", values };
+  if (members.length > MAX_TEAM - 1) return { error: `A team has at most ${MAX_TEAM} people.`, values };
   const hash = await hashPassword(password);
 
-  for (let attempt = 0; attempt < 4; attempt++) {
-    try {
-      const res = await sql.begin(async (tx) => {
-        const [mail] = await tx`select 1 from players where lower(email) = ${email}`;
-        if (mail) return { error: "That email is already registered. Each person registers once: ask your captain for the team code to join." };
-        const [taken] = await tx`select 1 from teams where lower(name) = lower(${name})`;
-        if (taken) return { error: "That team name is taken. If it's yours, log in instead, or join it with the team code." };
-        const [team] = await tx<{ id: string }[]>`
-          insert into teams (name, password_hash, join_code) values (${name}, ${hash}, ${newJoinCode()}) returning id`;
-        const key = newMemoryKey();
-        await tx`insert into players (team_id, name, email, captain, memory_key) values (${team.id}, ${person}, ${email}, true, ${key})`;
-        return { team: team.id, key };
-      });
-      if ("error" in res) return { error: res.error, values };
-      await startSession(res.team);
-      await setPlayerCookie(res.key);
-      break;
-    } catch (e) {
-      const { code, constraint_name } = pgCode(e);
-      if (code !== "23505") throw e;
-      if (constraint_name?.includes("join_code")) continue; // code clash: draw a new code
-      if (constraint_name?.includes("email")) return { error: "That email is already registered.", values };
-      return { error: "That team name is taken. If it's yours, log in instead.", values };
-    }
+  let teamId: string;
+  try {
+    const res = await sql.begin(async (tx) => {
+      const [mail] = await tx`select 1 from players where lower(email) = ${email}`;
+      if (mail) return { error: "That email already registered a team. If it's yours, log in instead." };
+      const [taken] = await tx`select 1 from teams where lower(name) = lower(${name})`;
+      if (taken) return { error: "That team name is taken. If it's yours, log in instead." };
+      const [team] = await tx<{ id: string }[]>`
+        insert into teams (name, password_hash, memory_key) values (${name}, ${hash}, ${newMemoryKey()}) returning id`;
+      await tx`insert into players (team_id, name, email, captain) values (${team.id}, ${person}, ${email}, true)`;
+      for (const m of members) await tx`insert into players (team_id, name, created_at) values (${team.id}, ${m}, clock_timestamp())`;
+      return { team: team.id };
+    });
+    if ("error" in res) return { error: res.error, values };
+    teamId = res.team;
+  } catch (e) {
+    const { code, constraint_name } = pgCode(e);
+    if (code !== "23505") throw e;
+    return { error: constraint_name?.includes("email") ? "That email already registered a team." : "That team name is taken.", values };
   }
-  redirect("/challenges?welcome=1");
+  await startSession(teamId);
+  redirect("/challenges");
 }
 
-/** A teammate scans the team QR (or types the code) and adds their name + email. Does not touch the team's playing phone. */
-export async function joinTeam(code: string, _prev: FormState, form: FormData): Promise<FormState> {
-  const person = cleanName(form.get("person"));
-  const email = cleanEmail(form.get("email"));
-  const values = { person: String(form.get("person") ?? ""), email: String(form.get("email") ?? "") };
-  if (!person) return { error: "Type your name (2–60 characters).", values };
-  if (!email) return { error: "Type a valid email address.", values };
-  const team = await teamByCode(code);
-  if (!team) return { error: "No team has that code. Check it on your captain's phone.", values };
+/** Fix the team list from the board (typos, a late teammate). Allowed until the contest is stopped. */
+export async function addMember(_prev: FormState, form: FormData): Promise<FormState> {
+  const team = await requireTeam();
+  if ((await contest()).end) return { error: "The contest is over: names are final." };
+  const name = cleanName(form.get("member"));
+  if (!name) return { error: "A name must be 2–60 characters." };
+  const res = await sql`
+    insert into players (team_id, name)
+    select ${team.id}, ${name}
+    where (select count(*) from players where team_id = ${team.id}) < ${MAX_TEAM}
+      and not exists (select 1 from players where team_id = ${team.id} and lower(name) = lower(${name}))
+    returning id`;
+  if (!res.length) return { error: `Already in the team, or the team is full (${MAX_TEAM}).` };
+  revalidatePath("/challenges");
+  return {};
+}
 
-  const [existing] = await sql<{ team_id: string; memory_key: string }[]>`select team_id, memory_key from players where lower(email) = ${email}`;
-  if (existing && existing.team_id !== team.id) return { error: "That email is already registered in another team.", values };
-  let key = existing?.memory_key;
-  if (!key) {
-    if (team.members >= MAX_TEAM) return { error: `This team is full (${MAX_TEAM} players).`, values };
-    key = newMemoryKey();
-    try {
-      await sql`insert into players (team_id, name, email, memory_key) values (${team.id}, ${person}, ${email}, ${key})`;
-    } catch (e) {
-      if (pgCode(e).code === "23505") return { error: "That email is already registered.", values };
-      throw e;
-    }
-  }
-  await setPlayerCookie(key);
-  redirect(`/m/${key}?joined=1`);
+export async function removeMember(playerId: string) {
+  const team = await requireTeam();
+  if ((await contest()).end) return;
+  await sql`delete from players where id::text = ${playerId} and team_id = ${team.id} and not captain`;
+  revalidatePath("/challenges");
 }
 
 export async function loginTeam(_prev: FormState, form: FormData): Promise<FormState> {

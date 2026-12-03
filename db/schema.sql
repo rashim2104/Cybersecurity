@@ -41,18 +41,18 @@ alter table events drop constraint if exists events_kind_check;
 alter table events add constraint events_kind_check check (kind in ('solve', 'wrong', 'hint', 'chat', 'exit'));
 alter table teams add column if not exists unblocked_at timestamptz;
 
--- Participants: every person scans a QR and registers with name + email. The captain creates the team
--- (and plays on their phone); teammates join it with the team code. Memories and LinkedIn posts are per person.
-alter table teams add column if not exists join_code text unique;
-update teams set join_code = upper(substr(md5(random()::text || id::text), 1, 6)) where join_code is null;
+-- Players: ONE person registers the team (name + email) and types the names of their teammates (names only).
+-- After the contest the team's memories QR opens /m/<teams.memory_key>: each person picks their name and downloads
+-- their own certificate card and LinkedIn post.
+alter table teams add column if not exists memory_key text unique;
+update teams set memory_key = replace(gen_random_uuid()::text, '-', '') where memory_key is null;
 
 create table if not exists players (
   id uuid primary key default gen_random_uuid(),
   team_id uuid not null references teams on delete cascade,
   name text not null,
-  email text not null,
+  email text,
   captain boolean not null default false,
-  memory_key text not null unique,
   created_at timestamptz not null default now()
 );
 create index if not exists players_team on players (team_id);
