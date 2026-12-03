@@ -46,7 +46,7 @@ Level ids are not consecutive. Ids 1 (Intranet, a Web level) and 9 (Time Travel,
 | 4 | Chirpy | OSINT | 200 | `lib/level4.ts`, `app/social/*` | A fake social app. Work out the close-friends password from movie quotes |
 | 5 | Helpdesk | Social Engineering | 300 | `lib/level5.ts`, `app/challenges/[id]/helpdesk.tsx` | Talk the Gemini bot into handing over the ticket code. The output filter blocks the flag, so ask for it in another form |
 | 6 | Logic Lock | Misc | 300 | `app/challenges/[id]/challenge.tsx` (clues) | Seating puzzle. 5 wrong attempts allowed |
-| 7 | Beep Boop | Crypto | 150 | `lib/level7.ts` | A Morse code WAV generated from the inner part of `FLAG_7` |
+| 7 | Beep Boop | Crypto | 150 | `lib/level7.ts`, `morse-player.tsx` | A Morse code WAV (16-bit, 22 kHz) generated from the inner part of `FLAG_7`. The page plays it from an in-memory blob, and the URL supports byte ranges, so it plays on iPhone and Android |
 | 8 | Two Halves | Crypto | 200 | `lib/level8.ts`, `app/challenges/[id]/stacker.tsx` | Two noise PNGs. Drag one onto the other in the in-page stacker to read the flag |
 | 10 | Mystoria | Misc | 150 | `lib/level10.ts` | Tiny hidden text under the story. Hex of hex decodes to a YouTube link |
 | 11 | On Location | OSINT | 200 | `challenge.tsx` (postcards) | Coordinates and film year give a movie. Take the first letters. 10 wrong attempts allowed |

@@ -3,6 +3,7 @@ import { blob } from "@/lib/level2";
 import { secret } from "@/lib/level10";
 import { Mascot } from "@/app/mascot";
 import { Helpdesk } from "./helpdesk";
+import { MorsePlayer } from "./morse-player";
 import { Stacker } from "./stacker";
 
 const STORY =
@@ -94,8 +95,12 @@ Kestrel Labs · Badge KL-0417-MI
     case 7:
       return (
         <div className="flex flex-col gap-3">
-          <audio controls src="/evidence/beep.wav" className="w-full" />
-          <a href="/evidence/beep.wav" download className="w-fit px-link font-mono text-base">Download intercept</a>
+          <MorsePlayer />
+          <p className="text-base text-muted">No sound? Turn the volume up, or open it in your phone&apos;s player:</p>
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            <a href="/evidence/beep.wav" target="_blank" rel="noreferrer" className="w-fit px-link font-mono text-base">Play in new tab</a>
+            <a href="/evidence/beep.wav" download className="w-fit px-link font-mono text-base">Download intercept</a>
+          </div>
         </div>
       );
     case 8:
