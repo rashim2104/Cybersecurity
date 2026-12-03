@@ -1,6 +1,6 @@
-const COLORS: Record<string, string> = { g: "#5fe38a", d: "#2f9e58", w: "#ffffff", k: "#0b0b1e", y: "#ffb92e", b: "#6a5fa8", r: "#ff8585" };
+export const COLORS: Record<string, string> = { g: "#5fe38a", d: "#2f9e58", w: "#ffffff", k: "#0b0b1e", y: "#ffb92e", b: "#6a5fa8", r: "#ff8585" };
 
-const ROWS = [
+export const ROWS = [
   "............byyyy.",
   "............byyyyy",
   "............byyyy.",

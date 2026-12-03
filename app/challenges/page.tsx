@@ -7,12 +7,14 @@ import { requireTeam, solvedIds } from "@/lib/session";
 import { Clock } from "../clock";
 import { Mascot } from "../mascot";
 import { Rules } from "../rules";
+import { TeamCard } from "./team-card";
 
 export default async function Board({ searchParams }: PageProps<"/challenges">) {
   const team = await requireTeam();
   const [{ start: started, end, seconds }, solved] = await Promise.all([contest(), solvedIds(team.id)]);
   const score = CHALLENGES.filter((c) => solved.has(c.id)).reduce((s, c) => s + c.points, 0);
-  const clearedId = Number((await searchParams).cleared);
+  const query = await searchParams;
+  const clearedId = Number(query.cleared);
   const cleared = CHALLENGES.find((c) => c.id === clearedId && solved.has(c.id));
 
   return (
@@ -45,6 +47,12 @@ export default async function Board({ searchParams }: PageProps<"/challenges">) 
           <span className="px-title text-lg">Level clear!</span> {cleared.title} · +{cleared.points}
         </p>
       )}
+      {query.welcome && (
+        <p role="status" className="px-pop border-4 border-ink bg-[#ffdf85] p-4 text-ink">
+          Team created! Now each teammate scans your team QR code below to add their name and email.
+        </p>
+      )}
+      <TeamCard teamId={team.id} open={!started || !!end || !!query.welcome} ended={!!end} />
       <details className="px-panel p-4">
         <summary className="px-title cursor-pointer text-lg">Rules</summary>
         <div className="mt-4"><Rules format={flagFormat()} /></div>

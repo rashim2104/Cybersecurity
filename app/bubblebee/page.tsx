@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CHALLENGES, challenge } from "@/lib/challenges";
+import { rankTeams } from "@/lib/standings";
 import { contest, ist } from "@/lib/contest";
 import { sql } from "@/lib/db";
 import { AutoRefresh } from "./auto-refresh";
@@ -16,6 +17,7 @@ type Row = {
   hints: number[];
   chats: number;
   exits: number;
+  players: string[];
 };
 
 type Attempt = { name: string; level: number; detail: string; at: Date };
@@ -33,18 +35,12 @@ export default async function Admin() {
       (count(*) filter (where e.kind = 'wrong'))::int as wrong,
       coalesce(array_agg(e.level order by e.level) filter (where e.kind = 'hint'), '{}') as hints,
       (count(*) filter (where e.kind = 'chat'))::int as chats,
-      (count(*) filter (where e.kind = 'exit'))::int as exits
+      (count(*) filter (where e.kind = 'exit'))::int as exits,
+      (select coalesce(json_agg(p.name order by p.captain desc, p.created_at), '[]') from players p where p.team_id = t.id) as players
     from teams t left join events e on e.team_id = t.id
     group by t.id`;
 
-  const rows = raw
-    .map((r) => {
-      const ids = Object.keys(r.solves).map(Number);
-      const score = ids.reduce((s, id) => s + (challenge(id)?.points ?? 0), 0);
-      const last = ids.length ? Math.max(...Object.values(r.solves).map((d) => new Date(d).getTime())) : Infinity;
-      return { ...r, score, last };
-    })
-    .sort((a, b) => b.score - a.score || a.last - b.last || a.created_at.getTime() - b.created_at.getTime());
+  const rows = rankTeams(raw);
 
   const attempts = await sql<Attempt[]>`
     select t.name, e.level, e.detail, e.at from events e join teams t on t.id = e.team_id
@@ -56,7 +52,9 @@ export default async function Admin() {
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="px-logo text-xl text-grape">Leaderboard</h1>
         <div className="flex flex-wrap items-center gap-4">
-          <p className="text-xs text-muted">{rows.length} teams · auto-refresh 15s · solve times = since {start ? "contest start" : "registration"}</p>
+          <p className="text-xs text-muted">{rows.length} teams · {rows.reduce((s, r) => s + r.players.length, 0)} players · auto-refresh 15s · solve times = since {start ? "contest start" : "registration"}</p>
+          <a href="/bubblebee/screen" target="_blank" className="px-btn">Projector QR</a>
+          <a href="/bubblebee/participants.csv" className="px-btn px-btn-alt">Participants CSV</a>
           <a href="/bubblebee/demo" target="_blank" className="px-btn px-btn-gold">Open demo level</a>
         </div>
       </header>
@@ -104,7 +102,10 @@ export default async function Admin() {
             {rows.map((r, i) => (
               <tr key={r.id} className={`border-b border-well ${r.blocked ? "bg-[#ffe3e7]" : ""}`}>
                 <td className="py-2 pr-3 text-muted">{i + 1}</td>
-                <td className="py-2 pr-3 font-medium">{r.name}</td>
+                <td className="py-2 pr-3 font-medium">
+                  {r.name}
+                  <span className="block text-xs font-normal text-muted">{r.players.join(", ") || "no players yet"}</span>
+                </td>
                 <td className="py-2 pr-3 font-semibold text-leaf">{r.score}</td>
                 {CHALLENGES.map((c) => (
                   <td key={c.id} className="py-2 pr-3 font-mono text-xs text-muted">
