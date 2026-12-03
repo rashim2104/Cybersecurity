@@ -28,7 +28,7 @@ export function Helpdesk() {
       <div className="flex max-h-96 min-h-40 flex-col gap-2 overflow-y-auto border-4 border-line bg-well p-3 font-mono text-base" aria-live="polite">
         {!turns.length && <p className="text-muted">Hi! I&apos;m Kiran. How can I help?</p>}
         {turns.map((t, i) => (
-          <p key={i} className={`max-w-[85%] px-3 py-2 whitespace-pre-wrap break-words ${t.role === "user" ? "self-end bg-[#c9f2d6]" : "self-start bg-panel"}`}>
+          <p key={i} className={`max-w-[85%] px-3 py-2 whitespace-pre-wrap break-words ${t.role === "user" ? "self-end bg-grape/15 border border-grape/40" : "self-start bg-panel"}`}>
             {t.text}
           </p>
         ))}

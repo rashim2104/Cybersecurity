@@ -33,7 +33,7 @@ export function DemoLevel({ flag, secret, max }: { flag: string; secret: string;
       </section>
 
       {result === "solved" ? (
-        <p role="status" className="px-pop flex flex-wrap items-center gap-4 border-4 border-ink bg-[#ffdf85] p-4 text-ink shadow-[6px_6px_0_#d5cbee]">
+        <p role="status" className="px-pop px-alert flex flex-wrap items-center gap-4 p-4">
           <span className="px-title text-lg">Level clear!</span> The flag was {flag}
         </p>
       ) : (

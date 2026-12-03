@@ -1,30 +1,88 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { challenge, MAX_EXITS } from "@/lib/challenges";
-import { closedReason } from "@/lib/contest";
+import { closedReason, contest } from "@/lib/contest";
 import { sql } from "@/lib/db";
 import { checkFlag } from "@/lib/flags";
 import { ask, clean, MAX_MESSAGES } from "@/lib/level5";
 import { hashPassword, verifyPassword } from "@/lib/password";
+import { cleanEmail, cleanMembers, cleanName, MAX_TEAM, newMemoryKey } from "@/lib/players";
 import { endSession, getTeam, requireTeam, startSession } from "@/lib/session";
 
-export type FormState = { error?: string };
+export type FormState = { error?: string; values?: Record<string, string> };
 
 const teamName = (form: FormData) => String(form.get("name") ?? "").trim().replace(/\s+/g, " ");
+const pgCode = (e: unknown) => (e as { code?: string; constraint_name?: string }) ?? {};
 
+/** ONE person registers the whole team: their name + email, the team name + password, and their teammates' names. */
 export async function registerTeam(_prev: FormState, form: FormData): Promise<FormState> {
   if (await getTeam()) redirect("/challenges");
   const name = teamName(form);
   const password = String(form.get("password") ?? "");
-  if (name.length < 2 || name.length > 32) return { error: "Team name must be 2–32 characters." };
-  if (password.length < 6 || password.length > 72) return { error: "Password must be 6–72 characters." };
-  const [team] = await sql<{ id: string }[]>`
-    insert into teams (name, password_hash) values (${name}, ${await hashPassword(password)})
-    on conflict do nothing returning id`;
-  if (!team) return { error: "That team name is taken. If it's yours, log in instead." };
-  await startSession(team.id);
+  const person = cleanName(form.get("person"));
+  const email = cleanEmail(form.get("email"));
+  const rawMembers = form.getAll("member");
+  const values = {
+    name, person: String(form.get("person") ?? ""), email: String(form.get("email") ?? ""),
+    members: rawMembers.map(String).join("\n"),
+  };
+  if (!person) return { error: "Type your name (2–60 characters).", values };
+  if (!email) return { error: "Type a valid email address.", values };
+  if (name.length < 2 || name.length > 32) return { error: "Team name must be 2–32 characters.", values };
+  if (password.length < 6 || password.length > 72) return { error: "Password must be 6–72 characters.", values };
+  const members = cleanMembers(rawMembers, person);
+  if (!members) return { error: "Each teammate's name must be 2–60 characters.", values };
+  if (members.length > MAX_TEAM - 1) return { error: `A team has at most ${MAX_TEAM} people.`, values };
+  const hash = await hashPassword(password);
+
+  let teamId: string;
+  try {
+    const res = await sql.begin(async (tx) => {
+      const [mail] = await tx`select 1 from players where lower(email) = ${email}`;
+      if (mail) return { error: "That email already registered a team. If it's yours, log in instead." };
+      const [taken] = await tx`select 1 from teams where lower(name) = lower(${name})`;
+      if (taken) return { error: "That team name is taken. If it's yours, log in instead." };
+      const [team] = await tx<{ id: string }[]>`
+        insert into teams (name, password_hash, memory_key) values (${name}, ${hash}, ${newMemoryKey()}) returning id`;
+      await tx`insert into players (team_id, name, email, captain) values (${team.id}, ${person}, ${email}, true)`;
+      for (const m of members) await tx`insert into players (team_id, name, created_at) values (${team.id}, ${m}, clock_timestamp())`;
+      return { team: team.id };
+    });
+    if ("error" in res) return { error: res.error, values };
+    teamId = res.team;
+  } catch (e) {
+    const { code, constraint_name } = pgCode(e);
+    if (code !== "23505") throw e;
+    return { error: constraint_name?.includes("email") ? "That email already registered a team." : "That team name is taken.", values };
+  }
+  await startSession(teamId);
   redirect("/challenges");
+}
+
+/** Fix the team list from the board (typos, a late teammate). Allowed until the contest is stopped. */
+export async function addMember(_prev: FormState, form: FormData): Promise<FormState> {
+  const team = await requireTeam();
+  if ((await contest()).end) return { error: "The contest is over: names are final." };
+  const name = cleanName(form.get("member"));
+  if (!name) return { error: "A name must be 2–60 characters." };
+  const res = await sql`
+    insert into players (team_id, name)
+    select ${team.id}, ${name}
+    where (select count(*) from players where team_id = ${team.id}) < ${MAX_TEAM}
+      and not exists (select 1 from players where team_id = ${team.id} and lower(name) = lower(${name}))
+    returning id`;
+  if (!res.length) return { error: `Already in the team, or the team is full (${MAX_TEAM}).` };
+  revalidatePath("/challenges");
+  return {};
+}
+
+export async function removeMember(playerId: string) {
+  const team = await requireTeam();
+  if ((await contest()).end) return;
+  await sql`delete from players where id::text = ${playerId} and team_id = ${team.id} and not captain`;
+  revalidatePath("/challenges");
 }
 
 export async function loginTeam(_prev: FormState, form: FormData): Promise<FormState> {

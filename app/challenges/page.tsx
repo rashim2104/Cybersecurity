@@ -7,6 +7,7 @@ import { requireTeam, solvedIds } from "@/lib/session";
 import { Clock } from "../clock";
 import { Mascot } from "../mascot";
 import { Rules } from "../rules";
+import { TeamCard } from "./team-card";
 
 export default async function Board({ searchParams }: PageProps<"/challenges">) {
   const team = await requireTeam();
@@ -21,7 +22,7 @@ export default async function Board({ searchParams }: PageProps<"/challenges">) 
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <div className="flex items-center gap-4">
             <Mascot size={64} />
-            <h1 className="px-logo text-lg text-grape sm:text-2xl">Hexa Quest</h1>
+            <h1 className="px-logo px-glitch text-lg text-grape sm:text-2xl">Hexa Quest</h1>
           </div>
           <div className="flex min-w-0 flex-col">
             <p className="text-base text-muted">Team</p>
@@ -41,10 +42,11 @@ export default async function Board({ searchParams }: PageProps<"/challenges">) 
         </form>
       </header>
       {cleared && (
-        <p role="status" className="px-pop flex flex-wrap items-center gap-4 border-4 border-ink bg-[#ffdf85] p-4 text-ink shadow-[6px_6px_0_#d5cbee]">
+        <p role="status" className="px-pop px-alert flex flex-wrap items-center gap-4 p-4">
           <span className="px-title text-lg">Level clear!</span> {cleared.title} · +{cleared.points}
         </p>
       )}
+      <TeamCard teamId={team.id} open={!started} ended={!!end} />
       <details className="px-panel p-4">
         <summary className="px-title cursor-pointer text-lg">Rules</summary>
         <div className="mt-4"><Rules format={flagFormat()} /></div>
