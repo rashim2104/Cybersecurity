@@ -5,7 +5,7 @@ import { contest, ist } from "@/lib/contest";
 import { sql } from "@/lib/db";
 import { AutoRefresh } from "./auto-refresh";
 import { Clock } from "../clock";
-import { resetContest, setBlocked, startContest, stopContest } from "./actions";
+import { deleteTeam, resetContest, setBlocked, startContest, stopContest } from "./actions";
 
 type Row = {
   id: string;
@@ -129,6 +129,14 @@ export default async function Admin() {
                   <Link href={`/bubblebee/reset/${r.id}`} title="Reset password" aria-label={`Reset password for ${r.name}`} className="rounded-md border border-line px-2 py-1 text-xs whitespace-nowrap">
                     Reset pw
                   </Link>
+                  <details className="text-xs">
+                    <summary className="cursor-pointer text-rose">Delete</summary>
+                    <form action={deleteTeam.bind(null, r.id)} className="mt-1">
+                      <button aria-label={`Delete ${r.name} and all its players, solves and chats`} className="rounded-md border border-rose bg-rose px-2 py-1 text-xs whitespace-nowrap text-white">
+                        Yes, delete team
+                      </button>
+                    </form>
+                  </details>
                   </div>
                 </td>
               </tr>

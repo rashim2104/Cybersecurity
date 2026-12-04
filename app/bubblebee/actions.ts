@@ -34,6 +34,12 @@ export async function setBlocked(teamId: string, blocked: boolean) {
   redirect("/bubblebee");
 }
 
+export async function deleteTeam(teamId: string) {
+  await requireAdmin();
+  await sql`delete from teams where id = ${teamId}`;
+  redirect("/bubblebee");
+}
+
 export async function resetPassword(teamId: string, _prev: { error?: string; done?: boolean }, form: FormData): Promise<{ error?: string; done?: boolean }> {
   await requireAdmin();
   const password = String(form.get("password") ?? "");
